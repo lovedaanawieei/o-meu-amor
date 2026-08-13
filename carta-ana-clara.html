@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Uma carta sem data</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Parisienne&family=Jost:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink-black: #0e0b09;
+    --ink-black-2: #14100c;
+    --parchment: #f4e9d6;
+    --parchment-dim: #cdbfa1;
+    --gold: #c9973d;
+    --gold-soft: #e3bd72;
+    --wine: #5c1f24;
+    --flame: #ffb765;
+    --line: rgba(201,151,61,0.28);
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--ink-black);
+    color:var(--parchment);
+    font-family:'EB Garamond', serif;
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  ::selection{background:var(--gold); color:var(--ink-black);}
+
+  a, button{font-family:inherit;}
+
+  :focus-visible{
+    outline:2px solid var(--gold-soft);
+    outline-offset:4px;
+  }
+
+  /* ---------- Ambient background shared across the page ---------- */
+  .ambient{
+    position:fixed;
+    inset:0;
+    z-index:0;
+    pointer-events:none;
+    background:
+      radial-gradient(ellipse 60% 45% at 50% 18%, rgba(255,183,101,0.16), transparent 60%),
+      radial-gradient(ellipse 80% 60% at 50% 100%, rgba(92,31,36,0.28), transparent 70%),
+      var(--ink-black);
+    animation: breathe 9s ease-in-out infinite;
+  }
+  @keyframes breathe{
+    0%,100%{ filter:brightness(1); }
+    50%{ filter:brightness(1.08); }
+  }
+
+  .grain{
+    position:fixed; inset:0; z-index:1; pointer-events:none;
+    opacity:0.05; mix-blend-mode:overlay;
+  }
+
+  .motes{
+    position:fixed; inset:0; z-index:1; pointer-events:none; overflow:hidden;
+  }
+  .mote{
+    position:absolute;
+    bottom:-10px;
+    width:3px; height:3px;
+    border-radius:50%;
+    background:var(--gold-soft);
+    opacity:0;
+    box-shadow:0 0 6px 1px rgba(227,189,114,0.6);
+    animation:rise linear infinite;
+  }
+  @keyframes rise{
+    0%{ transform:translateY(0) translateX(0); opacity:0; }
+    10%{ opacity:0.7; }
+    90%{ opacity:0.4; }
+    100%{ transform:translateY(-110vh) translateX(var(--drift,20px)); opacity:0; }
+  }
+
+  /* ---------- HERO / ENVELOPE ---------- */
+  .hero{
+    position:relative;
+    z-index:2;
+    min-height:100svh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    padding:8vh 6vw;
+    gap:clamp(28px,5vh,56px);
+  }
+
+  .eyebrow{
+    font-family:'Jost', sans-serif;
+    font-size:12px;
+    letter-spacing:0.42em;
+    text-transform:uppercase;
+    color:var(--parchment-dim);
+    opacity:0.85;
+  }
+
+  .hero-title{
+    font-family:'Cormorant Garamond', serif;
+    font-style:italic;
+    font-weight:500;
+    font-size:clamp(2.1rem, 6.2vw, 4.4rem);
+    line-height:1.12;
+    color:var(--parchment);
+    max-width:16ch;
+    text-wrap:balance;
+  }
+
+  .hero-title .accent{
+    color:var(--gold-soft);
+    font-style:normal;
+  }
+
+  /* Envelope */
+  .envelope-wrap{
+    position:relative;
+    width:min(78vw, 320px);
+    aspect-ratio: 3 / 2;
+    perspective: 1400px;
+  }
+
+  .envelope{
+    position:relative;
+    width:100%;
+    height:100%;
+    cursor:pointer;
+    background:transparent;
+    border:none;
+    padding:0;
+  }
+
+  .env-back{
+    position:absolute; inset:0;
+    background:linear-gradient(160deg,#1c140f,#100b08 70%);
+    border:1px solid var(--line);
+    border-radius:3px;
+    box-shadow: 0 30px 60px -20px rgba(0,0,0,0.75), 0 0 0 1px rgba(255,255,255,0.02) inset;
+  }
+
+  .env-letter-peek{
+    position:absolute;
+    left:6%; right:6%; top:8%;
+    height:78%;
+    background:linear-gradient(180deg,#f7efdd,#e9dcbe);
+    border-radius:2px;
+    transform:translateY(0);
+    transition:transform 1.1s cubic-bezier(.2,.8,.2,1);
+    box-shadow:0 10px 30px rgba(0,0,0,0.4);
+  }
+
+  .envelope.open .env-letter-peek{
+    transform:translateY(-58%);
+  }
+
+  .env-flap{
+    position:absolute;
+    top:0; left:0; right:0;
+    height:58%;
+    background:linear-gradient(150deg,#241914,#150f0b 75%);
+    clip-path:polygon(0 0, 100% 0, 50% 100%);
+    transform-origin:top center;
+    transform-style:preserve-3d;
+    transition:transform 1s cubic-bezier(.4,0,.2,1);
+    border-bottom:1px solid var(--line);
+    z-index:3;
+  }
+  .envelope.open .env-flap{
+    transform:rotateX(180deg);
+  }
+
+  .seal{
+    position:absolute;
+    top:38%; left:50%;
+    width:52px; height:52px;
+    transform:translate(-50%,-50%);
+    z-index:4;
+    transition:transform .6s ease, opacity .6s ease;
+    filter:drop-shadow(0 4px 10px rgba(0,0,0,0.5));
+  }
+  .envelope.open .seal{
+    transform:translate(-50%,-50%) scale(0.4) rotate(35deg);
+    opacity:0;
+  }
+
+  .envelope:hover .seal{ transform:translate(-50%,-50%) scale(1.06); }
+  .envelope:focus-visible{ outline-offset:8px; }
+
+  .env-back{
+    animation: invite 4.5s ease-in-out infinite;
+  }
+  @keyframes invite{
+    0%,100%{ transform:translateY(0); }
+    50%{ transform:translateY(-6px); }
+  }
+  .envelope.open .env-back{ animation:none; }
+
+  .scroll-cue{
+    position:absolute;
+    bottom:6vh;
+    left:50%;
+    transform:translateX(-50%);
+    opacity:0;
+    transition:opacity 1s ease 1.4s;
+    display:flex; flex-direction:column; align-items:center; gap:8px;
+  }
+  .hero.revealed .scroll-cue{ opacity:0.75; }
+  .scroll-cue svg{ animation:bob 2.4s ease-in-out infinite; }
+  @keyframes bob{ 0%,100%{ transform:translateY(0);} 50%{ transform:translateY(8px);} }
+
+  /* ---------- LETTER ---------- */
+  .letter{
+    position:relative;
+    z-index:2;
+    max-width:640px;
+    margin:0 auto;
+    padding:14vh 8vw 4vh;
+  }
+
+  .salutation{
+    font-family:'Cormorant Garamond', serif;
+    font-style:italic;
+    font-size:clamp(1.8rem,4vw,2.6rem);
+    color:var(--gold-soft);
+    margin-bottom:6vh;
+  }
+
+  .beat{
+    font-size:clamp(1.12rem, 2.1vw, 1.34rem);
+    line-height:1.75;
+    color:var(--parchment);
+    margin:0 0 1.55em 0;
+    opacity:0;
+    transform:translateY(18px);
+    transition:opacity 0.9s cubic-bezier(.2,.7,.2,1), transform 0.9s cubic-bezier(.2,.7,.2,1);
+  }
+  .beat.in{ opacity:1; transform:translateY(0); }
+
+  .beat.quote{
+    font-family:'Cormorant Garamond', serif;
+    font-style:italic;
+    font-size:clamp(1.3rem,3vw,1.7rem);
+    color:var(--gold-soft);
+    padding-left:1.1em;
+    border-left:2px solid var(--line);
+  }
+
+  .beat.solo{
+    text-align:center;
+    color:var(--gold-soft);
+    font-family:'Cormorant Garamond', serif;
+    font-style:italic;
+    font-size:clamp(1.25rem,3vw,1.6rem);
+    margin:1.4em 0;
+  }
+
+  .divider{
+    width:64px; height:1px;
+    background:linear-gradient(90deg,transparent,var(--gold),transparent);
+    margin:6vh auto;
+    opacity:0;
+    transform:scaleX(0);
+    transition:opacity 1.2s ease, transform 1.2s ease;
+  }
+  .divider.in{ opacity:0.7; transform:scaleX(1); }
+
+  /* ---------- CLOSING / SIGNATURE ---------- */
+  .closing{
+    position:relative;
+    z-index:2;
+    max-width:640px;
+    margin:0 auto;
+    padding:6vh 8vw 22vh;
+    text-align:center;
+  }
+
+  .closing-line{
+    font-size:clamp(1.1rem,2.1vw,1.3rem);
+    color:var(--parchment-dim);
+    opacity:0;
+    transform:translateY(14px);
+    transition:opacity .9s ease, transform .9s ease;
+    margin-bottom:0.6em;
+  }
+  .closing-line.in{ opacity:1; transform:translateY(0); }
+
+  .signature{
+    margin-top:5vh;
+    opacity:0;
+    transition:opacity 1.4s ease 0.3s;
+  }
+  .signature.in{ opacity:1; }
+
+  .signature-name{
+    font-family:'Parisienne', cursive;
+    font-size:clamp(2.6rem,7vw,4rem);
+    color:var(--gold-soft);
+    line-height:1;
+  }
+
+  .flourish{
+    width:180px;
+    margin:14px auto 0;
+    display:block;
+  }
+  .flourish path{
+    stroke:var(--gold);
+    stroke-width:1.4;
+    fill:none;
+    stroke-dasharray:260;
+    stroke-dashoffset:260;
+    transition:stroke-dashoffset 1.8s ease 0.8s;
+  }
+  .signature.in .flourish path{ stroke-dashoffset:0; }
+
+  .replay{
+    margin-top:8vh;
+    display:inline-flex;
+    align-items:center;
+    gap:10px;
+    background:transparent;
+    border:1px solid var(--line);
+    color:var(--parchment-dim);
+    font-family:'Jost', sans-serif;
+    font-size:11px;
+    letter-spacing:0.25em;
+    text-transform:uppercase;
+    padding:14px 26px;
+    border-radius:999px;
+    cursor:pointer;
+    opacity:0;
+    transition:opacity 1s ease 1.2s, border-color .3s ease, color .3s ease;
+  }
+  .signature.in .replay{ opacity:0.8; }
+  .replay:hover{ border-color:var(--gold); color:var(--gold-soft); }
+
+  @media (prefers-reduced-motion: reduce){
+    html{ scroll-behavior:auto; }
+    .ambient, .mote, .scroll-cue svg, .env-back{ animation:none; }
+    .beat, .divider, .closing-line, .signature, .flourish path, .env-letter-peek, .env-flap, .seal{
+      transition:none !important;
+    }
+    .beat, .divider, .closing-line, .signature{ opacity:1 !important; transform:none !important; }
+    .flourish path{ stroke-dashoffset:0 !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="ambient" aria-hidden="true"></div>
+<svg class="grain" aria-hidden="true">
+  <filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch"/></filter>
+  <rect width="100%" height="100%" filter="url(#n)"/>
+</svg>
+<div class="motes" id="motes" aria-hidden="true"></div>
+
+<!-- HERO -->
+<section class="hero" id="hero">
+  <div class="envelope-wrap">
+    <button class="envelope" id="envelope" aria-label="Abrir a carta">
+      <div class="env-back"></div>
+      <div class="env-letter-peek"></div>
+      <div class="env-flap"></div>
+      <svg class="seal" viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="30" fill="#5c1f24" stroke="#c9973d" stroke-width="1.5"/>
+        <path d="M32 18 C24 18 20 26 20 32 C20 40 26 46 32 46 C38 46 44 40 44 32 C44 26 40 18 32 18 Z" fill="none" stroke="#e3bd72" stroke-width="1.2"/>
+        <path d="M20 32 C20 32 26 28 32 32 C38 36 44 32 44 32" fill="none" stroke="#e3bd72" stroke-width="1.2"/>
+      </svg>
+    </button>
+  </div>
+
+  <div class="scroll-cue" aria-hidden="true">
+    <svg width="18" height="28" viewBox="0 0 18 28"><rect x="1" y="1" width="16" height="26" rx="8" stroke="#c9973d" stroke-width="1" fill="none"/><circle cx="9" cy="8" r="2" fill="#c9973d"/></svg>
+  </div>
+</section>
+
+<!-- LETTER -->
+<main class="letter" id="letter">
+  <p class="salutation">Meu amor,</p>
+  <div id="beats"></div>
+</main>
+
+<section class="closing" id="closing">
+  <p class="closing-line">Porque no final, meu amor,</p>
+  <p class="closing-line">talvez seja essa a forma mais bonita que encontrei de explicar tudo.</p>
+  <div class="signature" id="signature">
+    <p style="font-family:'Cormorant Garamond',serif;font-style:italic;color:var(--parchment-dim);font-size:1.1rem;margin-bottom:0.4em;">Seu, para todo sempre.</p>
+    <div class="signature-name">Pedro</div>
+    <svg class="flourish" viewBox="0 0 180 40" aria-hidden="true">
+      <path d="M4 26 C 40 4, 70 40, 100 18 S 150 6, 176 20" />
+    </svg>
+    <button class="replay" id="replay">reler a carta</button>
+  </div>
+</section>
+
+<script>
+(function(){
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---- floating motes ----
+  var motesEl = document.getElementById('motes');
+  if(!reduceMotion){
+    var count = window.innerWidth < 640 ? 14 : 26;
+    for(var i=0;i<count;i++){
+      var m = document.createElement('div');
+      m.className = 'mote';
+      var left = Math.random()*100;
+      var dur = 9 + Math.random()*10;
+      var delay = Math.random()*12;
+      var drift = (Math.random()*60-30)+'px';
+      m.style.left = left+'vw';
+      m.style.animationDuration = dur+'s';
+      m.style.animationDelay = delay+'s';
+      m.style.setProperty('--drift', drift);
+      motesEl.appendChild(m);
+    }
+  }
+
+  // ---- letter content, exact as written ----
+  var content = [
+["p","Hoje não tem nenhuma data especial."],
+["p","Não é aniversário de namoro, não é uma comemoração e não aconteceu nada que me obrigasse a parar para escrever alguma coisa."],
+["p","E talvez seja exatamente por isso que eu quis escrever."],
+["p","Porque eu não quero precisar de uma data no calendário para te lembrar do tamanho que você tem na minha vida."],
+["solo","Eu amo você."],
+["p","Mas, conforme o tempo passa, eu percebo que essa frase significa cada vez mais coisas para mim."],
+["p","Porque eu não amo somente ter você como minha namorada."],
+["p","Eu amo ter você como minha parceira."],
+["p","Amo dividir as coisas com você."],
+["p","Amo fazer planos com você."],
+["p","Amo te contar alguma coisa e já imaginar qual vai ser a sua reação."],
+["p","Amo quando acontece algo no meu dia e, quase automaticamente, penso que preciso contar para você."],
+["p","Amo nossas conversas, nossas brincadeiras, nossos momentos idiotas e até aquelas horas em que não estamos fazendo absolutamente nada extraordinário."],
+["p","Porque descobri uma coisa muito bonita depois que você chegou:"],
+["p","eu não preciso estar fazendo algo incrível para estar vivendo um momento incrível."],
+["p","Às vezes eu só preciso estar fazendo qualquer coisa…"],
+["solo","com você."],
+["p","E isso é uma das coisas que eu mais amo sobre nós."],
+["p","Você tornou especiais partes da vida que antes seriam simplesmente comuns."],
+["p","E talvez companheirismo seja exatamente isso."],
+["p","Encontrar alguém que não precisa transformar todos os dias em uma aventura, porque a simples presença dessa pessoa já muda completamente a maneira como você vive aquele dia."],
+["p","E eu amo viver meus dias com você."],
+["p","Amo poder olhar para você e enxergar muito mais do que a mulher por quem eu sou apaixonado."],
+["p","Eu enxergo minha melhor amiga."],
+["p","Minha companhia."],
+["p","Minha confidente."],
+["p","Minha parceira para fazer peripécia, para dar risada, para sonhar, para fazer planos completamente aleatórios e também para construir aqueles que realmente importam."],
+["p","E quanto mais eu conheço você, mais eu admiro a mulher que escolhi amar."],
+["solo","Eu admiro você, Ana Clara."],
+["p","Admiro seu jeito."],
+["p","Sua personalidade."],
+["p","Sua inteligência."],
+["p","Sua beleza."],
+["p","Sua maneira de amar."],
+["p","As pequenas coisas que você faz sem perceber."],
+["p","Os detalhes seus que talvez sejam completamente normais para você, mas que eu aprendi da maneira mais natural e mais bonita a reconhecer e amar."],
+["p","Eu admiro esse seu jeito único de simplesmente ser você."],
+["p","E existe um felicidade e orgulho muito grande dentro de mim quando penso:"],
+["quote","“Essa mulher é minha parceira.”"],
+["p","Não no sentido de apenas ter você."],
+["p","Mas no privilégio de saber que, entre tantas pessoas nesse mundo, nós nos encontramos e decidimos caminhar juntos."],
+["p","Porque é isso que eu quero de verdade."],
+["solo","Caminhar com junto com você."],
+["p","Quero conquistar coisas e ter você do meu lado para comemorar comigo."],
+["p","Quero conhecer lugares e olhar para o lado sabendo que você está vendo aquilo comigo."],
+["p","Quero criar memórias que daqui a muitos anos façam a gente se olhar e falar:"],
+["quote","“Caralho, lembra disso?”"],
+["p","Quero realizar meus sonhos e assistir você realizando os seus."],
+["p","Quero crescer e ver você crescendo."],
+["p","Quero olhar para trás algum dia e perceber que construímos tanta coisa juntos que já nem conseguimos imaginar como seria a vida se nossos caminhos nunca tivessem se cruzado."],
+["p","Porque você não é alguém que eu quero apenas nos grandes momentos da minha vida."],
+["p","Eu quero você nos pequenos também."],
+["p","Quero você numa viagem incrível e numa terça-feira completamente normal."],
+["p","Quero você nas comemorações e nas noites em que nosso único plano é ficar juntos."],
+["p","Quero você arrumada, maravilhosa, a coisa mais linda e perfeita desse mundo pronta para gente sair."],
+["p","E quero você confortável, distraída, sendo exatamente a mulher que eu conheço quando ninguém mais está olhando."],
+["p","Eu quero conhecer cada versão sua que o tempo ainda vai criar."],
+["p","E quero que você conheça todas as versões de mim que ainda estão por vir."],
+["p","Porque uma das coisas mais bonitas que eu consigo imaginar é justamente essa:"],
+["p","crescer sem crescer para longe um do outro."],
+["p","Mudar, amadurecer, conquistar, descobrir…"],
+["p","mas continuar conseguindo olhar para o lado e encontrar a mesma mão segurando a nossa."],
+["solo","A sua."],
+["p","E talvez seja por isso que eu tenha tanta dificuldade de explicar exatamente o que você significa para mim."],
+["p","Porque “namorada” parece pouco."],
+["p","Você é a pessoa com quem eu quero compartilhar as coisas."],
+["p","Quando algo é bom, eu quero você lá."],
+["p","Quando descubro alguma coisa nova, quero mostrar para você."],
+["p","Quando imagino alguma coisa incrível para o meu futuro, de alguma maneira você sempre acaba aparecendo dentro dela."],
+["p","Não porque eu precise colocar você lá."],
+["p","Mas porque pensar no futuro naturalmente me faz pensar em você."],
+["p","E eu acho isso lindo."],
+["p","Eu poderia viver milhares de momentos incríveis nessa vida."],
+["p","Mas existe alguma coisa dentro de mim que sempre vai pensar:"],
+["quote","“Seria ainda melhor se ela estivesse aqui.”"],
+["div"],
+["p","Eu não amo apenas você."],
+["p","Eu amo quem eu sou quando estou com você."],
+["p","Amo quem nós somos juntos."],
+["p","Amo a nossa amizade dentro do nosso amor."],
+["p","Amo a nossa cumplicidade."],
+["p","Amo saber que tenho alguém para chamar de amor e, ao mesmo tempo, de parceira."],
+["p","E entre todas as coisas que eu ainda quero fazer nessa vida…"],
+["p","eu espero fazer muitas delas segurando a sua mão."],
+["p","Não porque eu não consiga caminhar sozinho."],
+["p","Mas porque, depois de conhecer você,"],
+["p","caminhar do seu lado virou a minha maneira favorita de ir para qualquer lugar."],
+["div"],
+["solo","Eu te amo, Ana Clara."],
+["p","Pela mulher que você é."],
+["p","Pela parceira que você se tornou."],
+["p","E principalmente…"],
+["p","pela vida que fica muito mais bonita quando ela também é um pouquinho nossa."]
+  ];
+
+  var beatsRoot = document.getElementById('beats');
+  content.forEach(function(item){
+    if(item[0] === 'div'){
+      var d = document.createElement('div');
+      d.className = 'divider';
+      beatsRoot.appendChild(d);
+      return;
+    }
+    var el = document.createElement('p');
+    el.className = 'beat' + (item[0] === 'quote' ? ' quote' : '') + (item[0] === 'solo' ? ' solo' : '');
+    el.textContent = item[1];
+    beatsRoot.appendChild(el);
+  });
+
+  // ---- reveal on scroll ----
+  if(reduceMotion){
+    document.querySelectorAll('.beat, .divider, .closing-line, .signature').forEach(function(el){ el.classList.add('in'); });
+  } else {
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        if(entry.isIntersecting){
+          entry.target.classList.add('in');
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.35, rootMargin: '0px 0px -8% 0px' });
+
+    document.querySelectorAll('.beat, .divider, .closing-line, .signature').forEach(function(el){ io.observe(el); });
+  }
+
+  // ---- envelope open ----
+  var envelope = document.getElementById('envelope');
+  var hero = document.getElementById('hero');
+  var opened = false;
+  function openLetter(){
+    if(opened) return;
+    opened = true;
+    envelope.classList.add('open');
+    hero.classList.add('revealed');
+    setTimeout(function(){
+      document.getElementById('letter').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    }, 900);
+  }
+  envelope.addEventListener('click', openLetter);
+  envelope.addEventListener('keydown', function(e){
+    if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openLetter(); }
+  });
+
+  // ---- replay ----
+  document.getElementById('replay').addEventListener('click', function(){
+    window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+  });
+})();
+</script>
+</body>
+</html>
